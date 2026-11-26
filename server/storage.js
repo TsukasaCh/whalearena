@@ -77,7 +77,7 @@ async function makeSqlite() {
   const qSave = db.prepare('UPDATE users SET balance=?, trades=?, wins=?, realized=?, books=?, history=?, spot=?, staked=?, grids=? WHERE name_key=?')
   const qTop = db.prepare('SELECT name, balance, trades, wins, realized FROM users WHERE lb_hidden = 0 ORDER BY balance DESC LIMIT ?')
   const qHide = db.prepare('UPDATE users SET lb_hidden=? WHERE name_key=?')
-  const qActive = db.prepare("SELECT * FROM users WHERE books <> '{}' OR grids <> '[]'")
+  const qActive = db.prepare("SELECT * FROM users WHERE books <> '{}' OR grids <> '[]' OR spot <> '{}' OR staked <> '{}'")
   const qMarketSave = db.prepare('INSERT INTO markets (symbol,state,updated_at) VALUES (?,?,?) ON CONFLICT(symbol) DO UPDATE SET state=excluded.state, updated_at=excluded.updated_at')
   const qMarkets = db.prepare('SELECT symbol, state FROM markets')
 
@@ -153,7 +153,7 @@ async function makePostgres() {
       await pool.query('UPDATE users SET lb_hidden=$1 WHERE name_key=$2', [hidden ? 1 : 0, key])
     },
     async activeUsers() {
-      const { rows } = await pool.query("SELECT * FROM users WHERE books <> '{}' OR grids <> '[]'")
+      const { rows } = await pool.query("SELECT * FROM users WHERE books <> '{}' OR grids <> '[]' OR spot <> '{}' OR staked <> '{}'")
       return rows
     },
     async saveMarket(symbol, state) {

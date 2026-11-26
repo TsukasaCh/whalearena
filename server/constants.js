@@ -95,12 +95,14 @@ export const MARKETS = [
   { symbol: 'TRX', name: 'TRON',      base: 'TRX',  price: 0.145,   vol: 1.2, dp: 6, supply: 87e9 },
   { symbol: 'TON', name: 'Toncoin',   base: 'TON',  price: 5.4,     vol: 1.5, dp: 4, supply: 2.5e9 },
   { symbol: 'PEPE', name: 'Pepe',     base: 'PEPE', price: 0.0000092, vol: 2.2, dp: 10, supply: 420.69e12, total: 420.69e12 },
-  // RCLD is the game's own coin: a free-floating band so buying pressure can take
-  // it on a real run (up to 20× above / 20× below fair value at once, and fair
-  // value itself re-anchors within about a minute instead of springing back).
+  // RCLD is the game's own coin: a free-floating band on the UPSIDE so buying
+  // pressure can take it on a real run (up to 20× fair value at once, and fair value
+  // itself re-anchors within about a minute instead of springing back). The
+  // downside keeps the default floor (0.2× the seed price): much lower and a price
+  // with 5 decimals stops being able to move at all.
   {
     symbol: 'RCLD', name: 'RCLD', base: 'RCLD', price: 0.5, vol: 2.0, dp: 5, supply: 200e6, total: 1e9,
-    band: { price: [0.05, 20], anchor: [0.02, 5000], follow: 0.004, pull: 0.0001 },
+    band: { price: [0.5, 20], anchor: [0.4, 5000], follow: 0.004, pull: 0.0001 },
   },
 ]
 export const SYMBOLS = MARKETS.map((m) => m.symbol)

@@ -284,13 +284,14 @@ wss.on('connection', async (ws, req) => {
     } else if (role === 'host' && m.type === 'mm') {
       hub.mm(sym, m.cmd, m.payload || {})
       if (m.cmd === 'reset' || m.cmd === 'rebase') {
-        // host manipulates the FUTURES venue: its history changed, so perp
-        // viewers of this symbol reload it (spot keeps running, coupling re-tethers)
+        // both venues of this coin were re-levelled (the hub moves spot along with
+        // futures), so everyone viewing either one reloads its history
         flushDirty()
         saveMarket(hub.vkey(sym, 'perp'))
-        const snap = { type: 'snap', ...hub.snapshot(sym, 'perp') }
+        saveMarket(hub.vkey(sym, 'spot'))
+        const snaps = { perp: { type: 'snap', ...hub.snapshot(sym, 'perp') }, spot: { type: 'snap', ...hub.snapshot(sym, 'spot') } }
         for (const c of clients) {
-          if (c.symbol === sym && c.mode === 'perp') send(c.ws, snap)
+          if (c.symbol === sym && snaps[c.mode]) send(c.ws, snaps[c.mode])
           if (c.user.role === 'trader') send(c.ws, meMsg(c.user.id))
         }
         broadcast({ type: 'tickers', tickers: hub.tickers() })

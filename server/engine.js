@@ -1010,11 +1010,53 @@ export class MarketHub {
         const u = this.users.get(uid)
         if (!u) continue
         for (const a of [...(book.algos || [])]) this.endAlgo(u, m, book, a, 'stopped', 'reset')
+        // the wipe below drops positions and resting limits: hand their money back
+        // (margin flat — no PnL, no trade record — and the unfilled order reserves)
+        let refund = 0
+        if (book.position) refund += book.position.margin || 0
+        for (const o of book.pendingOrders || []) refund += ((o.margin || 0) + (o.fee || 0)) * Math.max(0, o.qty - (o.filled || 0)) / (o.qty || 1)
+        if (refund > 0) u.balance = round(u.balance + refund)
       }
     }
     // reset wipes / rebase rescales every book in this market — persist that
     if (cmd === 'reset' || cmd === 'rebase') for (const uid of m.books.keys()) this.dirty.add(uid)
     m.mm(cmd, payload)
+    // "drive to price" means the coin, not one venue: walk spot there too, or the
+    // spot/futures coupling pulls futures part of the way back as soon as it arrives
+    if (cmd === 'drive') this.market(symbol, 'spot')?.mm('drive', payload)
+    // futures just moved to a new price level: bring the spot venue with it, or the
+    // spot/futures coupling would drag futures straight back (and liquidate people)
+    if (cmd === 'reset' || cmd === 'rebase') this.relevelSpot(symbol, m)
+  }
+
+  // Re-level a coin's SPOT market to its futures price after a reset / rebase.
+  // Like a stock split: resting spot orders, spot algos and grid bots for the coin
+  // are pulled first (funds go back to the wallet / holding), then every holding and
+  // stake is rescaled so it keeps exactly the USDT value it had before.
+  relevelSpot(symbol, perp) {
+    const s = this.market(symbol, 'spot')
+    if (!s || !(s.price > 0) || !(perp.price > 0)) return
+    const f = perp.price / s.price
+    if (!(f > 0) || !Number.isFinite(f)) return
+    for (const u of this.users.values()) {
+      for (const g of [...(u.grids || [])]) if (g.symbol === symbol) this.stopGrid(u.id, g.id)
+      const book = s.books.get(u.id)
+      if (book) {
+        for (const a of [...(book.algos || [])]) this.endAlgo(u, s, book, a, 'stopped', 'rebase')
+        this.spotCancelLimit(u.id, symbol)
+        s.dropIfEmpty(u.id)
+      }
+      const h = u.spot[symbol]
+      if (h && h.qty > 0) { h.qty = r8(h.qty / f); this.dirty.add(u.id) }
+      const st = u.staked[symbol]
+      if (st && st.qty > 0) {
+        realizeStake(st)
+        st.qty = r8(st.qty / f)
+        st.earned = r8((st.earned || 0) / f)
+        this.dirty.add(u.id)
+      }
+    }
+    s.relevel(perp.price, perp.seedPrice)
   }
 
   // Pay out staking rewards to every staker (called hourly from the tick loop).

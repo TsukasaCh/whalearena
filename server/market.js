@@ -215,6 +215,28 @@ export class Market {
     return true
   }
 
+  // Move this market's PRICE STATE to `target` (fresh history ending there, anchor
+  // and seed re-centred, bots and book rebuilt) without touching anyone's book.
+  // Used to keep the spot venue level with futures after a whale reset / rebase.
+  relevel(target, seed = target) {
+    target = +target
+    if (!(target > 0)) return false
+    this.freshHistory(target)
+    this.seedPrice = seed > 0 ? seed : this.price
+    this.anchor = this.price
+    this.momentum = 0
+    this.queue = []
+    this.chopTicks = 0
+    this.drift = 0
+    this.spike = false
+    this.pendingFlow = 0
+    this.bots = []
+    for (let i = 0; i < INITIAL_BOTS; i++) this.bots.push(this.makeBot(this.price, 0.5))
+    this.initBook()
+    this.epoch = (this.epoch || 0) + 1
+    return true
+  }
+
   reset(initial = false) {
     this.freshHistory(this.seedPrice)
     this.momentum = 0
@@ -769,9 +791,17 @@ export class Market {
         this.drift = clamp(+payload.v || 0, -1, 1) * 0.006; break
       case 'nudge':
         this.pendingFlow += (payload.dir > 0 ? 1 : -1) * NUDGE_FLOW * this.pf(); break
-      case 'drive':
-        if (payload.target > 0) { this.pendingFlow += (+payload.target - p) * this.depth(); this.drift = 0; this.chopTicks = 0 }
+      case 'drive': {
+        // walk the price to the target in ~24 ticks (≈6 s) and land exactly on it.
+        // (A one-shot coin flow sized at today's depth overshoots wildly once the
+        // band is wide, because depth thins out as the price rises.)
+        const target = +payload.target
+        if (target > 0) {
+          this.queue = [{ target: this.r(target), step: Math.max(Math.abs(target - p) / 24, p * 0.002) }]
+          this.pendingFlow = 0; this.spike = false; this.drift = 0; this.chopTicks = 0
+        }
         break
+      }
       case 'auto':
         this.autoHunt = !this.autoHunt; this.autoCd = 12; break
       case 'reset':
