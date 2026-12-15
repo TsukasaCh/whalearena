@@ -243,6 +243,8 @@ export class Market {
     this.bots = []
     for (let i = 0; i < INITIAL_BOTS; i++) this.bots.push(this.makeBot(this.price, 0.5))
     this.harvested = 0
+    this.harvestedReal = 0
+    this.liquidatedReal = 0
     this.liquidatedTotal = 0
     this.queue = []
     this.chopTicks = 0
@@ -274,6 +276,8 @@ export class Market {
       anchor: this.anchor,
       seedPrice: this.seedPrice,
       harvested: this.harvested,
+      harvestedReal: this.harvestedReal || 0,
+      liquidatedReal: this.liquidatedReal || 0,
       liquidatedTotal: this.liquidatedTotal,
       feesCollected: this.feesCollected,
       baseCurrent: this.baseCurrent,
@@ -293,6 +297,7 @@ export class Market {
       this.anchor = st.anchor > 0 ? st.anchor : st.price
       if (st.seedPrice > 0) this.seedPrice = st.seedPrice
       this.harvested = st.harvested || 0
+      this.harvestedReal = st.harvestedReal || 0; this.liquidatedReal = st.liquidatedReal || 0
       this.liquidatedTotal = st.liquidatedTotal || 0
       this.feesCollected = st.feesCollected || 0
       this.bots = []
@@ -306,6 +311,7 @@ export class Market {
     this.anchor = st.anchor > 0 ? st.anchor : st.price
     if (st.seedPrice > 0) this.seedPrice = st.seedPrice
     this.harvested = st.harvested || 0
+      this.harvestedReal = st.harvestedReal || 0; this.liquidatedReal = st.liquidatedReal || 0
     this.liquidatedTotal = st.liquidatedTotal || 0
     this.feesCollected = st.feesCollected || 0
     this.base = st.base.map(unpack)
@@ -782,9 +788,16 @@ export class Market {
       case 'calm':
         this.queue = []; this.chopTicks = 0; this.drift = 0; this.spike = false; this.pendingFlow = 0; break
       case 'hunt': {
-        const pools = liquidityPools(this.mapEntries(), p)
-        const best = densestPool(pools, p, 0.08)
-        const level = best ? best.price : p * (Math.random() < 0.5 ? 0.975 : 1.025)
+        // payload.level aims the wick at one exact price (a chosen trader's
+        // liquidation); without it the densest liquidation pool is the target
+        const raw = payload.level == null ? 0 : Number(payload.level)
+        // an aimed level the price band can't reach (a 1x position's liquidation, a
+        // bogus number) would only pin the market at the band edge — ignore it
+        if (raw && !this.canReach(raw)) break
+        const aimed = raw > 0 ? raw : 0
+        const pools = aimed ? null : liquidityPools(this.mapEntries(), p)
+        const best = aimed ? null : densestPool(pools, p, 0.08)
+        const level = aimed || (best ? best.price : p * (Math.random() < 0.5 ? 0.975 : 1.025))
         this.queue = wick(p, level); this.spike = true; this.chopTicks = 0; this.drift = 0; break
       }
       case 'force':
@@ -955,7 +968,12 @@ export class Market {
       if (!hit) continue
       const exit = hit.price
       const { credit, net, closeFee, record } = closeOut(pos, exit, hit.level, this.symbol, (n) => this.r(n))
-      if (hit.level === 'liq') { this.harvested += pos.margin; this.liquidatedTotal += 1 }
+      if (hit.level === 'liq') {
+        this.harvested += pos.margin
+        this.harvestedReal = (this.harvestedReal || 0) + pos.margin // margin taken from REAL players
+        this.liquidatedReal = (this.liquidatedReal || 0) + 1
+        this.liquidatedTotal += 1
+      }
       this.feesCollected += closeFee
       this.pendingFlow += pos.side === 'long' ? -pos.qty : pos.qty
       this.settle(uid, { credit, pnl: net, record })
@@ -1048,6 +1066,8 @@ export class Market {
       longOI: Math.round(longOI),
       shortOI: Math.round(shortOI),
       harvested: Math.round(this.harvested),
+      harvestedReal: Math.round(this.harvestedReal || 0),
+      liquidatedReal: this.liquidatedReal || 0,
       liquidatedTotal: this.liquidatedTotal,
       autoHunt: this.autoHunt,
       fees: Math.round(this.feesCollected),
@@ -1057,6 +1077,15 @@ export class Market {
 
   mapData() {
     return this.mapEntries().map((e) => ({ l: this.r(e.liq), s: e.side === 'long' ? 1 : 0, n: Math.round(e.notional), r: e.real ? 1 : 0 }))
+  }
+
+  // Can a wick from the current price actually touch `level`? (finite, and — with
+  // the small overshoot a wick adds — inside the band the price is clamped to)
+  canReach(level) {
+    if (!Number.isFinite(level) || !(level > 0)) return false
+    const p = this.price
+    const pierce = level + (level >= p ? 1 : -1) * p * 0.0015
+    return pierce > this.anchor * this.band.price[0] && pierce < this.anchor * this.band.price[1]
   }
 
   // average traded coin volume per second over the last `bars` closed 1m candles

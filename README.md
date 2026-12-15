@@ -385,6 +385,17 @@ chart re-fits its price axis whenever you switch timeframe or market.
   choose whether they appear on it. A hidden player is left off the board for
   everyone (name and equity); the choice is stored with the account (`lb_hidden`
   column) and survives restarts. Trading is unaffected.
+- **Trader profiles** — click a leaderboard row to see that player's equity, total
+  open interest and every open futures position with its size, margin, leverage,
+  entry and **liquidation price** (`TraderProfile.jsx`, refreshed every 2 s). A
+  player hidden from the leaderboard cannot be opened by other players.
+- **The Whale's hit list** (God Mode only, `WhaleTargets.jsx`) — every real
+  player's open position on every market, nearest to liquidation first, including
+  players hidden from the leaderboard. **Hunt** aims a wick at that position's
+  exact liquidation price (`mm('hunt', { level })`), switching market if needed; it
+  is disabled when the price band cannot reach that level (very low leverage). The
+  panel also shows total player OI, margin at stake and margin already taken from
+  real players on the viewed market.
 - **Chart legend** — hover any candle for an O/H/L/C + change% + Volume readout
   (top-left), plus a **volume histogram** under the candles. The highest high and
   lowest low of the visible range are labelled with their price on the wick.

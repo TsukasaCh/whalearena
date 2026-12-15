@@ -65,6 +65,9 @@ export const useSim = create(
     clockOffset: 0, // server clock − browser clock (ms), so countdowns survive a wrong PC clock
     spotPending: [], // resting spot limit orders for the active symbol
     leaderboard: [],
+    targets: [], // God Mode: the nearest-to-liquidation real positions (max 60)
+    targetsTotal: null, // { count, oi, margin } over ALL real positions
+    profile: null, // trader profile being viewed: { name, data | null, loaded }
     toast: null,
 
     // crowd / MM (active symbol)
@@ -158,6 +161,20 @@ export const useSim = create(
     },
     applyMap: (m) => { if ((!m.s || m.s === get().symbol) && (!m.md || m.md === get().mode)) set({ map: m.map }) },
     applyLeaderboard: (leaderboard) => set({ leaderboard }),
+    applyTargets: (targets, total) => set({ targets: targets || [], targetsTotal: total || null }),
+    // only accept the answer for the profile that is still open
+    applyProfile: (m) => {
+      const cur = get().profile
+      if (!cur || cur.name.toLowerCase() !== String(m.name || '').toLowerCase()) return
+      set({ profile: { name: cur.name, data: m.profile || null, loaded: true } })
+    },
+    openProfile: (name) => {
+      set({ profile: { name, data: null, loaded: false } })
+      const s = get()
+      s._send && s._send({ type: 'profile', name })
+    },
+    refreshProfile: () => { const s = get(); if (s.profile && s._send) s._send({ type: 'profile', name: s.profile.name }) },
+    closeProfile: () => set({ profile: null }),
 
     applyMe: (m) => {
       const books = m.books || {}

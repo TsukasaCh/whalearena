@@ -39,14 +39,13 @@ export default function Landing({ session }) {
           Live multiplayer market
         </div>
         <h1 className="text-4xl font-bold leading-[1.08] tracking-tight text-txt sm:text-6xl">
-          Trade the perp.
+          Trade spot &amp; perps.
           <br />
-          <span className="text-gold">Survive the Whale.</span>
+          <span className="text-gold">Climb the leaderboard.</span>
         </h1>
         <p className="mx-auto mt-6 max-w-xl text-base leading-relaxed text-sub sm:text-lg">
-          Satu pasar, satu harga, real-time. Buka posisi Long/Short dengan leverage
-          sementara sang <b className="font-semibold text-txt">Whale</b> melukis candle untuk menyapu
-          stop-loss &amp; likuidasi setiap trader.
+          Satu pasar, satu harga, real-time. Trading Spot atau buka posisi Long/Short dengan
+          leverage, dan adu hasil dengan pemain lain di leaderboard — semuanya dengan saldo virtual.
         </p>
         <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
           <button onClick={go} className="btn btn-primary w-full px-7 py-3 text-base sm:w-auto">
@@ -71,12 +70,12 @@ export default function Landing({ session }) {
             orang ikut bergerak seketika.
           </Feature>
           <Feature icon={<IconRank />} title="Leaderboard hidup">
-            Peringkat equity real-time yang mencampur pemain asli dengan seluruh crowd bot —
-            lengkap dengan PnL tiap detik.
+            Peringkat equity real-time semua pemain, lengkap dengan PnL yang bergerak tiap
+            detik.
           </Feature>
-          <Feature icon="🐋" title="God Mode (Whale)">
-            Host memompa, membuang, dan berburu wick untuk memanen margin trader. Likuidasi
-            kamu jadi target di peta miliknya.
+          <Feature icon={<IconGrid />} title="Spot, grid &amp; order canggih">
+            Beli koin di Spot, staking, jalankan grid bot, atau pecah order besar dengan
+            Iceberg, TWAP, dan VWAP.
           </Feature>
         </div>
       </section>
@@ -94,9 +93,9 @@ export default function Landing({ session }) {
             Masuk pasar, pilih Long atau Short, atur leverage dan SL/TP. Kelola posisi selagi
             harga bergerak.
           </Step>
-          <Step n="3" title="Kalahkan sang Whale">
-            Bertahan dari pump &amp; dump, panjat leaderboard, dan jangan sampai likuidasi
-            memanen marginmu.
+          <Step n="3" title="Panjat leaderboard">
+            Kelola risiko saat harga bergerak cepat, kumpulkan profit, dan naik ke puncak
+            peringkat.
           </Step>
         </div>
         <div className="mt-12 text-center">
@@ -171,6 +170,18 @@ function IconPulse() {
   return (
     <Icon>
       <path d="M2 12h4l3-8 5 16 3-8h5" />
+    </Icon>
+  )
+}
+
+function IconGrid() {
+  return (
+    <Icon>
+      <path d="M4 6h16" />
+      <path d="M4 12h16" />
+      <path d="M4 18h16" />
+      <path d="M9 3v18" />
+      <path d="M15 3v18" />
     </Icon>
   )
 }

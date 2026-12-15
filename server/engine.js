@@ -208,6 +208,68 @@ export class MarketHub {
     }
     return round(v)
   }
+  // Every open futures position of one account, with what a rival (or the Whale)
+  // wants to know: where it is, how big, how leveraged and where it dies.
+  userPositions(id) {
+    const out = []
+    for (const m of this.markets.values()) {
+      if (!m.isPerp) continue
+      const pos = m.books.get(id)?.position
+      if (!pos) continue
+      const pnl = unrealizedPnl(pos.side, pos.entry, m.price, pos.qty)
+      out.push({
+        symbol: m.symbol, dp: m.dp, side: pos.side, leverage: pos.leverage,
+        margin: round(pos.margin), notional: round(pos.qty * m.price),
+        entry: m.r(pos.entry), mark: m.r(m.price), liq: m.r(pos.liq),
+        // how far the price has to travel to liquidate it, as a % of the current price
+        dist: m.price > 0 ? Math.round((Math.abs(m.price - pos.liq) / m.price) * 10000) / 100 : 0,
+        pnl: round(pnl), roe: pos.margin > 0 ? Math.round((pnl / pos.margin) * 10000) / 100 : 0,
+        sl: pos.sl || null, tp: pos.tp || null,
+      })
+    }
+    return out.sort((a, b) => b.notional - a.notional)
+  }
+
+  // Public profile shown from the leaderboard.
+  userProfile(id) {
+    const u = this.users.get(id)
+    if (!u) return null
+    const positions = this.userPositions(id)
+    return {
+      name: u.name,
+      equity: this.userEquity(id),
+      pnl: this.userUnrealized(id),
+      trades: u.trades, wins: u.wins, realized: u.realized,
+      oi: round(positions.reduce((s, p) => s + p.notional, 0)), // total open interest
+      margin: round(positions.reduce((s, p) => s + p.margin, 0)),
+      positions,
+    }
+  }
+
+  // The Whale's hit list: every real player's open position on every market,
+  // closest to liquidation first. Includes players hidden from the leaderboard.
+  // `reach` says whether a wick can get to that liquidation price at all (a 1x
+  // position's is far outside the price band). Totals cover EVERY position, the
+  // list only the nearest 60.
+  huntTargets() {
+    const out = []
+    for (const u of this.users.values()) {
+      for (const p of this.userPositions(u.id)) {
+        const m = this.perp(p.symbol)
+        out.push({ name: u.name, ...p, reach: !!m && m.canReach(p.liq) })
+      }
+    }
+    out.sort((a, b) => a.dist - b.dist)
+    return {
+      targets: out.slice(0, 60),
+      total: {
+        count: out.length,
+        oi: round(out.reduce((s, t) => s + t.notional, 0)),
+        margin: round(out.reduce((s, t) => s + t.margin, 0)),
+      },
+    }
+  }
+
   userUnrealized(id) {
     let pnl = 0
     for (const m of this.markets.values()) {

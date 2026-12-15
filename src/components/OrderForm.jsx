@@ -204,7 +204,7 @@ export default function OrderForm() {
           <div className="rounded-lg bg-panel2/60 px-3 py-2 leading-relaxed text-sub">
             <span className="font-semibold text-txt">Iceberg</span> adalah limit order yang hanya menampilkan
             sebagian ukurannya di order book. Begitu bagian itu terisi, bagian berikutnya muncul — sisanya
-            tersembunyi dari trader lain (dan dari Whale).
+            tersembunyi dari trader lain.
           </div>
           <div>
             <div className="mb-1.5 flex items-center justify-between text-sub">

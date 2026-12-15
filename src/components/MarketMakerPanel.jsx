@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useSim } from '../store/useSimStore'
 import LiquidityMap from './LiquidityMap'
 import CrowdStats from './CrowdStats'
+import WhaleTargets from './WhaleTargets'
 
 export default function MarketMakerPanel() {
   const mm = useSim((s) => s.mm)
@@ -50,6 +51,9 @@ Seluruh history candle ${symbol} dibuat ulang di level harga ini (spike lama hil
       <div className="space-y-3 px-3 pb-4">
         {/* Crowd + auto-hunt */}
         <CrowdStats />
+
+        {/* real players' positions — the hit list */}
+        <WhaleTargets />
 
         {/* Presets */}
         <div className="rounded-xl bg-panel2/50 p-3">

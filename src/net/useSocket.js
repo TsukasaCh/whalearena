@@ -35,6 +35,12 @@ function dispatch(m) {
     case 'me':
       s.applyMe(m)
       break
+    case 'targets':
+      s.applyTargets(m.targets, m.total)
+      break
+    case 'profile':
+      s.applyProfile(m)
+      break
     case 'orderError':
       s.setOrderError(m.error)
       break
@@ -89,6 +95,8 @@ export function useSocket(session) {
 
     return () => {
       closed = true
+      // per-session view state must not survive a logout / account or role switch
+      useSim.setState({ profile: null, targets: [], targetsTotal: null })
       clearTimeout(retry)
       try {
         if (ws) ws.close()

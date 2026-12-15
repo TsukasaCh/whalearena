@@ -11,6 +11,7 @@ import RetailPanel from './components/RetailPanel'
 import MarketMakerPanel from './components/MarketMakerPanel'
 import HomeDashboard from './components/HomeDashboard'
 import Toast from './components/Toast'
+import TraderProfile from './components/TraderProfile'
 
 export default function App() {
   const route = useRoute()
@@ -88,6 +89,7 @@ function TradingApp({ isMM = false }) {
         </>
       )}
 
+      <TraderProfile />
       <Toast />
     </div>
   )
@@ -116,7 +118,7 @@ function ConceptStrip({ isMM, mode = 'perp' }) {
         <>
           <span className="font-semibold text-txt">Perpetual:</span>
           <span>
-            open a leveraged position — but the Whale is hunting your{' '}
+            trade long or short with leverage — watch your{' '}
             <span className="text-down">liquidation price</span>.
           </span>
         </>

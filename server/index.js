@@ -102,6 +102,14 @@ setInterval(refreshHumans, 4000)
 // per-account chain of lb_hidden writes, so two quick toggles can never land out of order
 const lbWrites = new Map()
 
+// Profile of an account that is on the leaderboard but not live in the hub (it has
+// nothing open and has not connected since boot). The cached rows only contain
+// accounts that are NOT hidden, so this can never reveal a hidden player.
+const storedProfile = (key) => {
+  const r = humanRows.find((x) => x.name.toLowerCase() === key)
+  return r ? { name: r.name, equity: r.balance, pnl: 0, trades: r.trades, wins: r.wins, realized: r.realized, oi: 0, margin: 0, positions: [] } : null
+}
+
 function buildLeaderboard() {
   const online = new Set()
   for (const c of clients) if (c.user.role === 'trader') online.add(c.user.id)
@@ -212,6 +220,13 @@ wss.on('connection', async (ws, req) => {
         const r = hub.placeAlgo(id, sym, m)
         if (!r.ok) return send(ws, { type: 'orderError', error: r.error })
         persist(id); send(ws, meMsg(id))
+      } else if (m.type === 'profile') {
+        // a player's public profile (opened from the leaderboard). Players who
+        // hid themselves from the leaderboard are not viewable — except by themselves.
+        const key = accountId(String(m.name || ''))
+        const t = hub.getUser(key)
+        const profile = t ? (key === id || !t.lbHidden ? hub.userProfile(key) : null) : storedProfile(key)
+        send(ws, { type: 'profile', name: String(m.name || ''), profile })
       } else if (m.type === 'setLbHidden') {
         // privacy setting: show / hide this account on the leaderboard
         const u = hub.getUser(id)
@@ -281,6 +296,10 @@ wss.on('connection', async (ws, req) => {
         // push the new wallet to the target if they're online right now
         for (const c of clients) if (c.user.role === 'trader' && c.user.id === key) send(c.ws, meMsg(key))
       })().catch((e) => send(ws, { type: 'orderError', error: 'Gagal: ' + e.message }))
+    } else if (role === 'host' && m.type === 'profile') {
+      // the Whale sees every account, hidden or not
+      const key = accountId(String(m.name || ''))
+      send(ws, { type: 'profile', name: String(m.name || ''), profile: hub.getUser(key) ? hub.userProfile(key) : storedProfile(key) })
     } else if (role === 'host' && m.type === 'mm') {
       hub.mm(sym, m.cmd, m.payload || {})
       if (m.cmd === 'reset' || m.cmd === 'rebase') {
@@ -367,6 +386,15 @@ setInterval(() => {
     }
   }
   if (frame % 4 === 0) broadcast({ type: 'lb', lb: buildLeaderboard() })
+  // the Whale's hit list (every real position, nearest-to-liquidation first)
+  if (frame % 4 === 0) {
+    let targets = null
+    for (const c of clients) {
+      if (c.user.role !== 'host') continue
+      if (!targets) targets = { type: 'targets', ...hub.huntTargets() }
+      send(c.ws, targets)
+    }
+  }
   // refresh full tickers (names + sparklines) occasionally
   if (frame % 40 === 0) broadcast({ type: 'tickers', tickers: hub.tickers() })
 }, TICK_MS)

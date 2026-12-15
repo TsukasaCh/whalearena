@@ -23,6 +23,7 @@ export default function HomeDashboard({ onEnter }) {
   const stopGrid = useSim((s) => s.stopGrid)
   const lbHidden = useSim((s) => s.lbHidden)
   const setLbHidden = useSim((s) => s.setLbHidden)
+  const openProfile = useSim((s) => s.openProfile)
   const symbols = useSim((s) => s.symbols)
   const leaderboard = useSim((s) => s.leaderboard)
   const setSymbol = useSim((s) => s.setSymbol)
@@ -406,7 +407,7 @@ export default function HomeDashboard({ onEnter }) {
                 <span className="min-w-0">
                   <span className="block text-[13px] font-medium text-txt">Tampilkan saya di leaderboard</span>
                   <span className="block text-[11px] text-sub">
-                    {lbHidden ? 'Kamu tersembunyi — pemain lain tidak melihat nama & equity kamu.' : 'Nama & equity kamu terlihat oleh semua pemain.'}
+                    {lbHidden ? 'Kamu tersembunyi — pemain lain tidak melihat nama, equity & posisi kamu.' : 'Nama, equity & posisi terbuka kamu terlihat oleh semua pemain.'}
                   </span>
                 </span>
                 <input
@@ -426,7 +427,13 @@ export default function HomeDashboard({ onEnter }) {
                   {leaderboard.map((r, i) => {
                     const me = !r.bot && r.name.toLowerCase() === name.toLowerCase()
                     return (
-                      <div key={r.name + '-' + i} className={`flex items-center justify-between gap-2 rounded-xl px-2 py-2 text-[13px] ${me ? 'bg-panel2' : ''}`}>
+                      <button
+                        key={r.name + '-' + i}
+                        type="button"
+                        onClick={() => !r.bot && openProfile(r.name)}
+                        title={r.bot ? undefined : 'Lihat posisi, margin, leverage & harga likuidasi'}
+                        className={`flex w-full items-center justify-between gap-2 rounded-xl px-2 py-2 text-left text-[13px] transition-colors hover:bg-panel2 ${me ? 'bg-panel2' : ''}`}
+                      >
                         <span className="flex min-w-0 items-center gap-2.5">
                           <span className={`w-5 shrink-0 text-center font-mono text-xs ${i < 3 ? 'font-bold text-gold' : 'text-sub'}`}>{i + 1}</span>
                           <span className="truncate font-medium text-txt">{r.name}</span>
@@ -441,7 +448,7 @@ export default function HomeDashboard({ onEnter }) {
                           <span className="block font-mono text-txt">{usd(r.equity, 0)}</span>
                           {r.bot || r.pnl ? <span className={`block font-mono text-[11px] ${r.pnl >= 0 ? 'text-up' : 'text-down'}`}>{signedUsd(r.pnl)}</span> : null}
                         </span>
-                      </div>
+                      </button>
                     )
                   })}
                 </div>
