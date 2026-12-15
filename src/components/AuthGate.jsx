@@ -69,8 +69,8 @@ export default function AuthGate({ role = 'trader' }) {
             {isHost ? (
               <>
                 <p className="text-[13px] leading-relaxed text-sub">
-                  Akses <b className="font-semibold text-gold">God Mode</b> — kendalikan seluruh pasar.
-                  Masukkan <b className="font-semibold text-txt">admin code</b> milik whale.
+                  Akses <b className="font-semibold text-gold">Admin Console</b> — statistik seluruh pasar.
+                  Masukkan <b className="font-semibold text-txt">admin code</b>.
                 </p>
                 <Field label="Admin code" host>
                   <input
@@ -80,7 +80,7 @@ export default function AuthGate({ role = 'trader' }) {
                     autoFocus
                     autoComplete="off"
                     className="w-full min-w-0 bg-transparent px-4 py-3 text-sm text-txt outline-none placeholder:text-sub/50"
-                    placeholder="whale admin code"
+                    placeholder="admin code"
                   />
                 </Field>
               </>
@@ -134,7 +134,7 @@ export default function AuthGate({ role = 'trader' }) {
                 isHost ? 'bg-gold text-black hover:brightness-110' : 'btn-primary'
               } ${busy ? 'opacity-60' : ''}`}
             >
-              {busy ? '…' : isHost ? 'Masuk God Mode' : mode === 'register' ? 'Buat akun & main' : 'Masuk'}
+              {busy ? '…' : isHost ? 'Masuk Admin Console' : mode === 'register' ? 'Buat akun & main' : 'Masuk'}
             </button>
           </form>
         </div>

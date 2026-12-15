@@ -67,6 +67,7 @@ export const useSim = create(
     leaderboard: [],
     targets: [], // God Mode: the nearest-to-liquidation real positions (max 60)
     targetsTotal: null, // { count, oi, margin } over ALL real positions
+    adminMarkets: [], // admin console: per-market stats of real players' money
     profile: null, // trader profile being viewed: { name, data | null, loaded }
     toast: null,
 
@@ -161,7 +162,7 @@ export const useSim = create(
     },
     applyMap: (m) => { if ((!m.s || m.s === get().symbol) && (!m.md || m.md === get().mode)) set({ map: m.map }) },
     applyLeaderboard: (leaderboard) => set({ leaderboard }),
-    applyTargets: (targets, total) => set({ targets: targets || [], targetsTotal: total || null }),
+    applyTargets: (targets, total, markets) => set({ targets: targets || [], targetsTotal: total || null, adminMarkets: markets || [] }),
     // only accept the answer for the profile that is still open
     applyProfile: (m) => {
       const cur = get().profile

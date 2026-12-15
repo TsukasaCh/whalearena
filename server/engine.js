@@ -248,16 +248,11 @@ export class MarketHub {
 
   // The Whale's hit list: every real player's open position on every market,
   // closest to liquidation first. Includes players hidden from the leaderboard.
-  // `reach` says whether a wick can get to that liquidation price at all (a 1x
-  // position's is far outside the price band). Totals cover EVERY position, the
-  // list only the nearest 60.
+  // Totals cover EVERY position, the list only the nearest 60.
   huntTargets() {
     const out = []
     for (const u of this.users.values()) {
-      for (const p of this.userPositions(u.id)) {
-        const m = this.perp(p.symbol)
-        out.push({ name: u.name, ...p, reach: !!m && m.canReach(p.liq) })
-      }
+      for (const p of this.userPositions(u.id)) out.push({ name: u.name, ...p })
     }
     out.sort((a, b) => a.dist - b.dist)
     return {
@@ -268,6 +263,53 @@ export class MarketHub {
         margin: round(out.reduce((s, t) => s + t.margin, 0)),
       },
     }
+  }
+
+  // Admin console: where the REAL players' money sits, market by market —
+  // open interest by side, margin, how much of it is close to liquidation,
+  // resting limit-order liquidity on both venues, and what the venue has earned.
+  adminMarkets() {
+    const out = []
+    for (const m of this.markets.values()) {
+      if (!m.isPerp) continue
+      const s = this.market(m.symbol, 'spot')
+      const row = {
+        symbol: m.symbol, dp: m.dp, price: m.r(m.price),
+        positions: 0, longOI: 0, shortOI: 0, margin: 0, nearLiq: 0,
+        restBuy: 0, restSell: 0, spotBuy: 0, spotSell: 0,
+        fees: round((m.feesCollected || 0) + (s ? s.feesCollected || 0 : 0)),
+        liquidated: m.liquidatedReal || 0, taken: round(m.harvestedReal || 0),
+      }
+      for (const b of m.books.values()) {
+        const pos = b.position
+        if (pos) {
+          const n = pos.qty * m.price
+          row.positions += 1
+          row.margin += pos.margin
+          if (pos.side === 'long') row.longOI += n
+          else row.shortOI += n
+          // within 2% of its liquidation price
+          if (m.price > 0 && Math.abs(m.price - pos.liq) / m.price < 0.02) row.nearLiq += n
+        }
+        for (const o of b.pendingOrders || []) {
+          const v = Math.max(0, o.qty - (o.filled || 0)) * o.price
+          if (o.side === 'long') row.restBuy += v
+          else row.restSell += v
+        }
+      }
+      if (s) {
+        for (const b of s.books.values()) {
+          for (const o of b.pendingOrders || []) {
+            const v = Math.max(0, o.qty - (o.filled || 0)) * o.price
+            if (o.side === 'long') row.spotBuy += v
+            else row.spotSell += v
+          }
+        }
+      }
+      for (const k of ['longOI', 'shortOI', 'margin', 'nearLiq', 'restBuy', 'restSell', 'spotBuy', 'spotSell']) row[k] = Math.round(row[k])
+      out.push(row)
+    }
+    return out
   }
 
   userUnrealized(id) {

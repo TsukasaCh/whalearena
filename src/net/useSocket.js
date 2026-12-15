@@ -36,7 +36,7 @@ function dispatch(m) {
       s.applyMe(m)
       break
     case 'targets':
-      s.applyTargets(m.targets, m.total)
+      s.applyTargets(m.targets, m.total, m.markets)
       break
     case 'profile':
       s.applyProfile(m)
@@ -96,7 +96,7 @@ export function useSocket(session) {
     return () => {
       closed = true
       // per-session view state must not survive a logout / account or role switch
-      useSim.setState({ profile: null, targets: [], targetsTotal: null })
+      useSim.setState({ profile: null, targets: [], targetsTotal: null, adminMarkets: [] })
       clearTimeout(retry)
       try {
         if (ws) ws.close()

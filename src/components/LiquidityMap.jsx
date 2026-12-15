@@ -2,9 +2,10 @@ import { useMemo } from 'react'
 import { useSim } from '../store/useSimStore'
 import { fmtPrice, compact } from '../lib/format'
 
-// Liquidation heatmap built from the server's combined liquidity (bots + real
-// traders). Pools with a real trader in them are flagged 👤.
-export default function LiquidityMap() {
+// Liquidation heatmap: where forced liquidations sit, bucketed by price and
+// weighted by notional. `playersOnly` leaves the bot crowd out so the map shows
+// only real players' money; otherwise pools with a real player are flagged 👤.
+export default function LiquidityMap({ playersOnly = false }) {
   const price = useSim((s) => s.price)
   const dp = useSim((s) => s.dp)
   const map = useSim((s) => s.map)
@@ -14,6 +15,7 @@ export default function LiquidityMap() {
     const bucket = price * 0.003
     const m = new Map()
     for (const e of map) {
+      if (playersOnly && !e.r) continue
       const key = Math.round(e.l / bucket)
       let g = m.get(key)
       if (!g) { g = { price: key * bucket, long: 0, short: 0, count: 0, real: false }; m.set(key, g) }
@@ -32,7 +34,7 @@ export default function LiquidityMap() {
     pools.sort((a, b) => b.price - a.price)
     const maxW = Math.max(1, ...pools.map((p) => p.weight || 0))
     return { rows: pools, maxW }
-  }, [map, price])
+  }, [map, price, playersOnly, dp])
 
   return (
     <div className="space-y-1">
@@ -66,7 +68,9 @@ export default function LiquidityMap() {
         )
       })}
       {rows.length <= 1 && (
-        <div className="py-4 text-center text-[11px] text-sub">No liquidity in range</div>
+        <div className="py-4 text-center text-[11px] text-sub">
+          {playersOnly ? 'No player liquidations within 8% of the price' : 'No liquidity in range'}
+        </div>
       )}
     </div>
   )

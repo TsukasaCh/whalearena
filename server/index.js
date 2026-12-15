@@ -301,6 +301,11 @@ wss.on('connection', async (ws, req) => {
       const key = accountId(String(m.name || ''))
       send(ws, { type: 'profile', name: String(m.name || ''), profile: hub.getUser(key) ? hub.userProfile(key) : storedProfile(key) })
     } else if (role === 'host' && m.type === 'mm') {
+      // The admin console only OBSERVES the market. Prices move from real order
+      // flow alone, so the old price-manipulation commands (pump, dump, hunt, chop,
+      // force, nudge, drive, auto) are not accepted any more — only the two
+      // maintenance operations are.
+      if (m.cmd !== 'reset' && m.cmd !== 'rebase') return
       hub.mm(sym, m.cmd, m.payload || {})
       if (m.cmd === 'reset' || m.cmd === 'rebase') {
         // both venues of this coin were re-levelled (the hub moves spot along with
@@ -391,7 +396,7 @@ setInterval(() => {
     let targets = null
     for (const c of clients) {
       if (c.user.role !== 'host') continue
-      if (!targets) targets = { type: 'targets', ...hub.huntTargets() }
+      if (!targets) targets = { type: 'targets', ...hub.huntTargets(), markets: hub.adminMarkets() }
       send(c.ws, targets)
     }
   }

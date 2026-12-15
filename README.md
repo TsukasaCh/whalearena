@@ -14,12 +14,15 @@ with its own live price, order book, bot crowd and **~3 months of candle history
   on the fly, plus a **trailing stop**. The same order types work on the **Spot**
   venue, where every token also shows its **market cap**. Profitable trades can be
   shown off with a **shareable PnL card** (download PNG / native share).
-- **🐋 The Whale (Host / God Mode)** paints the candles of any market — pump, dump,
-  wick-hunts, chop — to sweep every trader's stops & liquidations and harvest margin.
+- **🐋 The host (Admin console)** watches the exchange from a read-only back
+  office at `/whale-god`: where players' positions, margin and liquidation prices
+  sit, how open interest splits long / short, resting order liquidity and fees on
+  every market. It has **no way to move the price** — like on a real exchange,
+  prices move only from order flow.
 
-Everyone connected sees the **same live market**: when the Whale manipulates
-price, every trader's chart moves instantly. Real traders' liquidation prices
-show up on the Whale's liquidity map as huntable targets (👤).
+Everyone connected sees the **same live market**. Whoever wants to move it has to
+trade it: a big enough order walks the book, shifts the price and can push other
+players into their stops and liquidations.
 
 > Educational game — not real money, not financial advice.
 
@@ -118,7 +121,7 @@ anywhere** in the public UI. Share `/` (or `/play`) with friends and keep
 ## 🎮 Play with friends
 
 1. **You** start the server (`npm start`) and open **`/whale-god`** to log in as
-   the **Whale (God Mode)** with the admin code.
+   the **admin console** with the admin code.
 2. **Friends** open the URL and register as **Traders** at `/` → `/play`.
 
 **Same Wi-Fi:** friends open `http://<your-LAN-IP>:8787` (find your IP with
@@ -142,7 +145,7 @@ guessable default. To pin your own code instead:
 $env:WHALE_HOST_CODE = "your-secret"; npm start
 ```
 
-Traders never see God Mode — it's a separate endpoint, and the page is decided
+Traders never see the admin console — it's a separate endpoint, and the page is decided
 by the account role, not a toggle.
 
 ---
@@ -194,12 +197,12 @@ flow** (they're linked by construction).
 
 **One depth, everywhere.** `rho` comes from a single function — `depthFor(participants)`
 in `server/engine.js`, mirrored in `OrderBook.jsx` — so the **order book you see is the
-same liquidity the engine moves price through**. A whale pump that shifts price $X
+same liquidity the engine moves price through**. A big market order that shifts price $X
 consumes ~`X × rho` BTC of the book along its path (≈ the resting depth it crosses), and
 calm turnover sits around a realistic **~30 BTC/min** rather than hundreds. Tune the feel
 with `AMBIENT_FLOW` (calm churn) and `depthFor` (thicker book → calmer price but more
 volume per move, since `volume = rho × price move`). Every market order — a trader's open/close,
-a forced liquidation, and the Whale's **pump/dump/nudge/drive** — is real order flow
+and a forced liquidation — is real order flow
 that eats the book: it fills fast and proportionally (a big whale order lands most of
 its size in one candle, dragging price and spiking volume, with the tail over the
 next ticks), which is what produces realistic cascades.
@@ -234,7 +237,7 @@ can never run away.
 That band is per market (`DEFAULT_BAND` in `server/constants.js`; a market can
 override it with its own `band`). **RCLD**, the game's own coin, uses a
 free-floating band: its fair value re-anchors to the traded price within about a
-minute and the cap is far wider, so sustained buying (or a whale pump) can take it
+minute and the cap is far wider, so sustained buying can take it
 on a real run instead of topping out at 2× and springing back.
 
 ### Iceberg orders
@@ -248,8 +251,8 @@ how much of the order is **visible** (1 – 50 %).
   the whole order is done; the rest stays hidden.
 - The hidden size is still real liquidity: it fills at the limit price and holds
   price at that level exactly like a normal wall. It just can't be *seen* in
-  advance, so a large buyer or seller doesn't advertise a wall for the Whale to
-  hunt or for others to front-run.
+  advance, so a large buyer or seller doesn't advertise a wall for others to
+  front-run.
 - Everything else is a normal limit order: maker fee, margin reserved up front,
   partial fills, drag-to-reprice on the chart (drawn as an `ICEBERG` line), and
   cancel refunds the unfilled part. Pending lists tag it `Iceberg 10%`.
@@ -370,7 +373,8 @@ chart re-fits its price axis whenever you switch timeframe or market.
   any finalized bar, liquidation events, and crowd stats.
 - Clients keep the shared **1-minute base series** and aggregate it locally into
   the selected timeframe (1m…4h), so every timeframe is consistent.
-- Traders send `open` / `close`; the Host sends manipulation commands. The server
+- Traders send orders; the host only reads statistics (plus two maintenance
+  commands, `reset` and `rebase`). The server
   validates, resolves positions against every price move, and broadcasts results.
 
 ### Trader experience
@@ -389,13 +393,18 @@ chart re-fits its price axis whenever you switch timeframe or market.
   open interest and every open futures position with its size, margin, leverage,
   entry and **liquidation price** (`TraderProfile.jsx`, refreshed every 2 s). A
   player hidden from the leaderboard cannot be opened by other players.
-- **The Whale's hit list** (God Mode only, `WhaleTargets.jsx`) — every real
-  player's open position on every market, nearest to liquidation first, including
-  players hidden from the leaderboard. **Hunt** aims a wick at that position's
-  exact liquidation price (`mm('hunt', { level })`), switching market if needed; it
-  is disabled when the price band cannot reach that level (very low leverage). The
-  panel also shows total player OI, margin at stake and margin already taken from
-  real players on the viewed market.
+- **Admin console** (host only, `MarketMakerPanel.jsx`) — read-only statistics:
+  the viewed market's long / short open interest, liquidations and fees
+  (`CrowdStats.jsx`); a **liquidation map** of where forced liquidations sit by
+  price, for players only or including the bot crowd (`LiquidityMap.jsx`); every
+  real player's open position across all markets, nearest to liquidation first,
+  including players hidden from the leaderboard (`PlayerPositions.jsx`); and an
+  all-markets table with players' open interest, the share within 2% of
+  liquidation, resting bid / ask liquidity and fees (`AdminMarkets.jsx`). The only
+  actions are maintenance, behind a disclosure: fund an account, rebase a market
+  to a new price level, reset a market. The old price-manipulation commands
+  (pump, dump, hunt, chop, force, nudge, drive, auto-hunt) are no longer accepted
+  by the server.
 - **Chart legend** — hover any candle for an O/H/L/C + change% + Volume readout
   (top-left), plus a **volume histogram** under the candles. The highest high and
   lowest low of the visible range are labelled with their price on the wick.

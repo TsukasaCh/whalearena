@@ -100,11 +100,8 @@ function ConceptStrip({ isMM, mode = 'perp' }) {
     <div className="hidden shrink-0 items-center gap-2 border-t border-border px-3 py-1.5 text-[11px] text-sub lg:flex">
       {isMM ? (
         <>
-          <span className="font-semibold text-gold">God Mode:</span>
-          <span>
-            Paint the candles to sweep every trader's{' '}
-            <span className="text-down">stop-loss &amp; liquidation</span>, then harvest their margin.
-          </span>
+          <span className="font-semibold text-gold">Admin console:</span>
+          <span>read-only market statistics — prices move only from real order flow.</span>
         </>
       ) : mode === 'spot' ? (
         <>

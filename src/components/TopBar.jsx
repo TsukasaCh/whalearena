@@ -17,7 +17,6 @@ export default function TopBar({ user, isMM, view, onNav }) {
   const balance = useSim((s) => s.balance)
   const crowd = useSim((s) => s.crowd)
   const connected = useSim((s) => s.connected)
-  const mm = useSim((s) => s.mm)
   const doLogout = useAuth((s) => s.logout)
   const logout = () => { doLogout(); navigate(ROUTES.landing) }
 
@@ -30,7 +29,7 @@ export default function TopBar({ user, isMM, view, onNav }) {
             WHALE<span className="text-gold">ARENA</span>
           </span>
           {isMM && (
-            <span className="rounded-full bg-gold/15 px-2 py-0.5 text-[11px] font-semibold text-gold">God Mode</span>
+            <span className="rounded-full bg-gold/15 px-2 py-0.5 text-[11px] font-semibold text-gold">Admin</span>
           )}
         </div>
 
@@ -57,18 +56,12 @@ export default function TopBar({ user, isMM, view, onNav }) {
             className="text-[11px] text-sub"
             title={isMM ? undefined : 'Total nilai semua aset: saldo bebas + posisi + order limit + spot + staking'}
           >
-            {isMM ? 'Harvested' : `Equity · Avail ${usd(balance)}`}
+            {isMM ? 'Fees collected' : `Equity · Avail ${usd(balance)}`}
           </div>
           <div className={`font-mono text-sm font-semibold ${isMM ? 'text-gold' : 'text-txt'}`}>
-            {isMM ? usd(crowd.harvested, 0) : usd(equity)}
+            {isMM ? usd(crowd.fees || 0, 0) : usd(equity)}
           </div>
         </div>
-
-        {isMM && (
-          <button onClick={() => mm('reset')} className="btn btn-ghost btn-sm" title="Reset this market for everyone">
-            ↻ Reset
-          </button>
-        )}
 
         <span className="hidden h-5 w-px bg-border md:block" />
 
