@@ -58,7 +58,7 @@ export default function AuthGate({ role = 'trader' }) {
                 isHost ? 'bg-gold/15 text-gold' : 'bg-panel2 text-sub'
               }`}
             >
-              {isHost ? 'God Console — Admin' : 'Perp Trading Game'}
+              {isHost ? 'Admin Console' : 'Perp Trading Game'}
             </span>
             <h1 className="text-3xl font-bold tracking-tight text-txt">
               Whale <span className="text-gold">Arena</span>

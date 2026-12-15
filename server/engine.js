@@ -1124,7 +1124,8 @@ export class MarketHub {
     }
     // reset wipes / rebase rescales every book in this market — persist that
     if (cmd === 'reset' || cmd === 'rebase') for (const uid of m.books.keys()) this.dirty.add(uid)
-    m.mm(cmd, payload)
+    // a refused rebase (bad target) must not touch the spot venue either
+    if (m.mm(cmd, payload) === false) return false
     // "drive to price" means the coin, not one venue: walk spot there too, or the
     // spot/futures coupling pulls futures part of the way back as soon as it arrives
     if (cmd === 'drive') this.market(symbol, 'spot')?.mm('drive', payload)

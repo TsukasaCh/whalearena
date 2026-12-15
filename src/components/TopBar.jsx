@@ -17,6 +17,9 @@ export default function TopBar({ user, isMM, view, onNav }) {
   const balance = useSim((s) => s.balance)
   const crowd = useSim((s) => s.crowd)
   const connected = useSim((s) => s.connected)
+  // admin header: fees across the whole exchange (falls back to the viewed market until the stats arrive)
+  const adminMarkets = useSim((s) => s.adminMarkets)
+  const totalFees = adminMarkets.length ? adminMarkets.reduce((s, r) => s + (r.fees || 0), 0) : crowd.fees || 0
   const doLogout = useAuth((s) => s.logout)
   const logout = () => { doLogout(); navigate(ROUTES.landing) }
 
@@ -59,7 +62,7 @@ export default function TopBar({ user, isMM, view, onNav }) {
             {isMM ? 'Fees collected' : `Equity · Avail ${usd(balance)}`}
           </div>
           <div className={`font-mono text-sm font-semibold ${isMM ? 'text-gold' : 'text-txt'}`}>
-            {isMM ? usd(crowd.fees || 0, 0) : usd(equity)}
+            {isMM ? usd(totalFees, 0) : usd(equity)}
           </div>
         </div>
 

@@ -344,9 +344,14 @@ export class Market {
   // orders are rescaled by target/old (price ×f, qty ÷f) so every margin,
   // notional and dollar PnL stays exactly what it was.
   rebase(target) {
-    target = +target
-    if (!(target > 0) || !(this.price > 0)) return false
+    target = this.r(+target)
+    if (!Number.isFinite(target) || !(target > 0) || !(this.price > 0)) return false
+    // A target too small for this coin's price precision would round entry and
+    // liquidation prices onto the same tick (and liquidate everyone); a huge
+    // jump rounds quantities to nothing. Refuse both.
+    if (target * Math.pow(10, this.dp) < 1000) return false // one tick must be ≤ 0.1% of the price
     const f = target / this.price
+    if (f > 100 || f < 0.01) return false
     this.freshHistory(target)
     this.seedPrice = this.price
     this.anchor = this.price
@@ -820,7 +825,7 @@ export class Market {
       case 'reset':
         this.reset(false); break
       case 'rebase':
-        this.rebase(payload.target); break
+        return this.rebase(payload.target)
     }
   }
 

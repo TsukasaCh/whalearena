@@ -21,8 +21,17 @@ export default function MarketMakerPanel() {
 
   const fund = (fundMode) => {
     const name = fundName.trim()
+    // an empty field is NOT zero — "= Set" with nothing typed must not wipe a balance
+    if (!name || String(fundAmt).trim() === '') return
     const amt = Number(fundAmt)
-    if (!name || !Number.isFinite(amt)) return
+    if (!Number.isFinite(amt)) return
+    if (fundMode === 'set') {
+      if (amt < 0) return
+      if (!window.confirm(`Set saldo "${name}" menjadi $${amt.toLocaleString('en-US')}?\n\nSaldo lama akan ditimpa.`)) return
+    } else {
+      if (amt === 0) return
+      if (amt < 0 && !window.confirm(`Kurangi saldo "${name}" sebesar $${Math.abs(amt).toLocaleString('en-US')}? (saldo minimum $0)`)) return
+    }
     adminFund(name, amt, fundMode)
     setFundAmt('')
   }
@@ -40,7 +49,9 @@ Seluruh history candle ${symbol} (futures & spot) dibuat ulang di level harga in
   const reset = () => {
     if (!window.confirm(`Reset market ${symbol}?
 
-Semua posisi dan limit order futures ${symbol} ditutup (margin dikembalikan ke saldo pemain), dan harga kembali ke harga awal.`)) return
+• Semua posisi, limit order, dan order algo futures ${symbol} ditutup. Margin dikembalikan apa adanya: PnL yang belum direalisasi hangus dan tidak ada catatan trade.
+• Order spot, order algo spot, dan grid bot ${symbol} dibatalkan; koin spot diskalakan ke level harga baru (nilainya tetap).
+• Chart futures & spot dibuat ulang di harga awal, dan statistik likuidasi market ini kembali ke nol.`)) return
     mm('reset')
   }
 
@@ -163,7 +174,7 @@ Semua posisi dan limit order futures ${symbol} ditutup (margin dikembalikan ke s
             <div className="border-t border-border pt-3">
               <div className="mb-1 text-[13px] font-semibold text-txt">Reset {symbol}</div>
               <div className="mb-2 text-[11px] leading-relaxed text-sub">
-                Tutup semua posisi dan limit order futures {symbol} (margin dikembalikan) dan kembalikan harga ke harga awal.
+                Tutup semua posisi dan order futures {symbol} (margin dikembalikan, PnL berjalan hangus), batalkan order spot dan grid bot-nya, lalu kembalikan harga ke harga awal.
               </div>
               <button onClick={reset} className="btn btn-outline w-full py-2 text-xs hover:!border-down hover:text-down">
                 Reset market

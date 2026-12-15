@@ -54,7 +54,7 @@ export default function CrowdStats() {
           <div className="mt-0.5 truncate font-mono text-base font-semibold text-txt">${compact(crowd.harvested || 0)}</div>
         </div>
         <div className="min-w-0 rounded-lg bg-panel2 px-2 py-2.5 text-center">
-          <div className="text-[11px] text-sub">Fees</div>
+          <div className="text-[11px] text-sub">Futures fees</div>
           <div className="mt-0.5 truncate font-mono text-base font-semibold text-gold">${compact(crowd.fees || 0)}</div>
         </div>
       </div>

@@ -169,7 +169,7 @@ function draw(canvas, s) {
   ctx.beginPath(); ctx.moveTo(pad, 1000); ctx.lineTo(W - pad, 1000); ctx.stroke()
   ctx.fillStyle = '#8f8f8f'
   ctx.font = '30px Inter, sans-serif'
-  ctx.fillText('Trade the whale. Simulated futures arena.', pad, 1050)
+  ctx.fillText('Simulated crypto trading arena.', pad, 1050)
   ctx.fillStyle = gold
   ctx.font = 'bold 30px Inter, sans-serif'
   const d = new Date().toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' })

@@ -9,11 +9,11 @@ const DOWN = '#ca3f64'
 const UPV = 'rgba(37,167,80,0.4)'
 const DOWNV = 'rgba(202,63,100,0.4)'
 const round2 = (n) => Math.round(n * 100) / 100
-// simple moving averages over candle closes (Binance's default trio + colors)
+// simple moving averages over candle closes (OKX's default trio: 5 / 10 / 20)
 const MAS = [
-  { n: 7, color: '#F0B90B' },
-  { n: 25, color: '#EB40B5' },
-  { n: 99, color: '#B385F8' },
+  { n: 5, color: '#F0B90B' },
+  { n: 10, color: '#EB40B5' },
+  { n: 20, color: '#3BC3D6' },
 ]
 const smaSeries = (candles, n) => {
   const out = []
@@ -226,7 +226,7 @@ export default function Chart() {
         `<span style="color:${col}">${chg >= 0 ? '+' : ''}${fmt(chg)}%</span>&nbsp;&nbsp;` +
         `${k('Vol')} <span style="color:${col}">${fmt(v || 0, 2)}</span> ${k(s.baseAsset || '')}`
     }
-    // MA(7) 64,512.30  MA(25) …  — values at the hovered bar, or the latest one
+    // MA(5) 64,512.30  MA(10) …  — values at the hovered bar, or the latest one
     const renderMA = (values) => {
       const node = maLegendRef.current
       if (node == null) return

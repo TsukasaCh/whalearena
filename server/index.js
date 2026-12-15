@@ -306,7 +306,9 @@ wss.on('connection', async (ws, req) => {
       // force, nudge, drive, auto) are not accepted any more — only the two
       // maintenance operations are.
       if (m.cmd !== 'reset' && m.cmd !== 'rebase') return
-      hub.mm(sym, m.cmd, m.payload || {})
+      if (hub.mm(sym, m.cmd, m.payload || {}) === false) {
+        return send(ws, { type: 'orderError', error: 'Rebase ditolak: harga target tidak valid untuk koin ini (terlalu kecil untuk presisi harganya, atau lebih dari 100× / kurang dari 1/100 harga sekarang).' })
+      }
       if (m.cmd === 'reset' || m.cmd === 'rebase') {
         // both venues of this coin were re-levelled (the hub moves spot along with
         // futures), so everyone viewing either one reloads its history
