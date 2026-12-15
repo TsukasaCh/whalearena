@@ -4,6 +4,16 @@ import { useSim, TF, VIEW, BASE_PERIOD } from '../store/useSimStore'
 import { buildSeries } from '../lib/candles'
 import { fmt, fmtPrice } from '../lib/format'
 
+// volume figures: 92.447M / 2.025K / 478.88 (three decimals once abbreviated, like OKX)
+const fmtVol = (n) => {
+  const a = Math.abs(n)
+  if (a >= 1e12) return (n / 1e12).toFixed(3) + 'T'
+  if (a >= 1e9) return (n / 1e9).toFixed(3) + 'B'
+  if (a >= 1e6) return (n / 1e6).toFixed(3) + 'M'
+  if (a >= 1e3) return (n / 1e3).toFixed(3) + 'K'
+  return fmt(n, 2)
+}
+
 const UP = '#25a750'
 const DOWN = '#ca3f64'
 const UPV = 'rgba(37,167,80,0.4)'
@@ -30,6 +40,7 @@ export default function Chart() {
   const wrapRef = useRef(null)
   const legendRef = useRef(null)
   const maLegendRef = useRef(null)
+  const volLegendRef = useRef(null)
   const seriesRef = useRef(null)
   const volRef = useRef(null)
   const linesRef = useRef([])
@@ -223,8 +234,16 @@ export default function Chart() {
       node.innerHTML =
         `${k('O')} ${val(fmtPrice(o, dp))}&nbsp;&nbsp;${k('H')} ${val(fmtPrice(h, dp))}&nbsp;&nbsp;` +
         `${k('L')} ${val(fmtPrice(l, dp))}&nbsp;&nbsp;${k('C')} ${val(fmtPrice(c, dp))}&nbsp;&nbsp;` +
-        `<span style="color:${col}">${chg >= 0 ? '+' : ''}${fmt(chg)}%</span>&nbsp;&nbsp;` +
-        `${k('Vol')} <span style="color:${col}">${fmt(v || 0, 2)}</span> ${k(s.baseAsset || '')}`
+        `<span style="color:${col}">${chg >= 0 ? '+' : ''}${fmt(chg)}%</span>`
+      // volume row: turnover in USDT (coin volume × the candle's typical price) and in coins
+      const vnode = volLegendRef.current
+      if (vnode) {
+        const coins = v || 0
+        const quote = coins * ((h + l + c) / 3)
+        vnode.innerHTML =
+          `${k('VOLUME')}&nbsp;&nbsp;${k('VOL(USDT)')} <span style="color:${col}">${fmtVol(quote)}</span>&nbsp;&nbsp;` +
+          `${k(`VOL(${s.baseAsset || ''})`)} <span style="color:${col}">${fmtVol(coins)}</span>`
+      }
     }
     // MA(5) 64,512.30  MA(10) …  — values at the hovered bar, or the latest one
     const renderMA = (values) => {
@@ -323,15 +342,25 @@ export default function Chart() {
     // refit here — a stray fitContent() on the first real width would zoom out
     // to the whole deep history and shrink every candle to a hairline.
     let sized = false
+    const placeVolLegend = () => {
+      const node = volLegendRef.current
+      if (!node) return
+      let axis = 26
+      try { axis = chart.timeScale().height() } catch (e) { /* keep default */ }
+      const pane = Math.max(0, (el.clientHeight || 0) - axis)
+      node.style.top = `${Math.round(pane * 0.82 - 20)}px`
+    }
+    placeVolLegend()
     const applyTopMargin = () => {
       const h = el.clientHeight || 1
-      chart.priceScale('right').applyOptions({ scaleMargins: { top: Math.min(0.3, Math.max(0.06, 58 / h)), bottom: 0.24 } })
+      chart.priceScale('right').applyOptions({ scaleMargins: { top: Math.min(0.3, Math.max(0.06, 58 / h)), bottom: 0.26 } })
     }
     applyTopMargin()
     const ro = new ResizeObserver(() => {
       const w = el.clientWidth
       chart.applyOptions({ width: w, height: el.clientHeight })
       applyTopMargin()
+      placeVolLegend()
       scheduleExtremes()
       if (!sized && w > 50) { setRecentRange(); sized = true } // re-anchor once real width exists
     })
@@ -516,6 +545,10 @@ export default function Chart() {
       <div
         ref={legendRef}
         className="pointer-events-none absolute left-2 top-2 z-10 rounded bg-panel/70 px-1.5 py-1 font-mono text-[11px] leading-none backdrop-blur-sm"
+      />
+      <div
+        ref={volLegendRef}
+        className="pointer-events-none absolute left-2 z-10 rounded bg-panel/70 px-1.5 py-1 font-mono text-[11px] leading-none backdrop-blur-sm"
       />
       <div
         ref={maLegendRef}
