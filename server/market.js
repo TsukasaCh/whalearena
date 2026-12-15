@@ -14,7 +14,7 @@ const gauss = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * M
 const HIST_SIGMA_1M = 0.00048
 // saved-market format. Bump it when the history generator changes: older saves
 // keep their price and stats but get their candle history regenerated.
-const HIST_VERSION = 3
+const HIST_VERSION = 4
 
 // --- order-flow price-impact model (see the original single-market notes) ---
 const AMBIENT_FLOW = 0.28
@@ -142,6 +142,19 @@ export class Market {
     this.supply = cfg.supply || 0 // circulating coins (for market cap)
     this.totalSupply = cfg.total || 0 // total / max supply (for FDV), 0 = uncapped
     this.seedPrice = cfg.price
+    // a brand-new market opens at the coin's REAL exchange price when it was
+    // downloaded at boot, so the game starts level with the real world; from then
+    // on the price moves only with the game's own order flow. (A saved market
+    // keeps its own price — restore() overrides this.)
+    {
+      const real = getReal(cfg.symbol)
+      const last = real && real.m1.length ? real.m1[real.m1.length - 1].c : 0
+      if (last > 0 && Number.isFinite(last)) {
+        const f = Math.pow(10, cfg.dp)
+        const px = Math.round(last * f) / f
+        if (px * f >= 1000) this.seedPrice = px // needs ≥ 4 significant digits at this precision
+      }
+    }
     this.kind = cfg.kind || 'perp'
     this.isPerp = this.kind === 'perp'
     this.liqScale = this.isPerp ? 1 : SPOT_DEPTH_SCALE // spot book is thinner
@@ -171,6 +184,31 @@ export class Market {
     this.deep = this.genDeepHistory(HIST_HOURS, this.base[0].open, this.base[0].time)
     this.price = this.r(target)
     this.baseCurrent = { time: seed.nextTime, open: this.price, high: this.price, low: this.price, close: this.price, volume: 0 }
+  }
+
+  // Keep the newest BASE_CAP one-minute bars. The bars that fall off are NOT
+  // thrown away: they are folded into the hourly "deep" history, so what the
+  // players traded stays on the 1h / 4h / 1d charts for good (deep itself keeps
+  // the most recent HIST_HOURS hours).
+  trimBase() {
+    const over = this.base.length - BASE_CAP
+    if (over <= 0) return
+    const dropped = this.base.slice(0, over)
+    this.base = this.base.slice(over)
+    for (const b of dropped) {
+      const hour = Math.floor(b.time / 3600) * 3600
+      const last = this.deep[this.deep.length - 1]
+      if (last && last.time === hour) {
+        if (b.high > last.high) last.high = b.high
+        if (b.low < last.low) last.low = b.low
+        last.close = b.close
+        last.volume = Math.round(((last.volume || 0) + (b.volume || 0)) * 100) / 100
+      } else if (!last || hour > last.time) {
+        this.deep.push({ time: hour, open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume || 0 })
+      }
+      // (a bar older than the newest deep hour can't be placed in order — skip it)
+    }
+    if (this.deep.length > HIST_HOURS) this.deep = this.deep.slice(-HIST_HOURS)
   }
 
   // Build base (1m) + deep (hourly) history from the coin's real candles, keeping
@@ -326,7 +364,7 @@ export class Market {
       this.base.push(this.baseCurrent)
       const gap = Math.min((now - this.baseCurrent.time) / BASE_PERIOD - 1, BASE_CAP)
       if (gap > 0) this.base.push(...this.bridge(gap, now - gap * BASE_PERIOD, this.price))
-      if (this.base.length > BASE_CAP) this.base = this.base.slice(-BASE_CAP)
+      this.trimBase()
       this.baseCurrent = { time: now, open: this.price, high: this.price, low: this.price, close: this.price, volume: 0 }
     }
     // bots + resting ladder are ephemeral — rebuild them around the restored price
@@ -940,7 +978,7 @@ export class Market {
       this.liveBars = Math.min((this.liveBars || 0) + 1, BASE_CAP)
       finalized = baseCurrent
       this.base.push(baseCurrent)
-      if (this.base.length > BASE_CAP) this.base = this.base.slice(-BASE_CAP)
+      this.trimBase()
       baseCurrent = { time: bucket, open: newPrice, high: newPrice, low: newPrice, close: newPrice, volume: 0 }
     }
     this.baseCurrent = baseCurrent

@@ -16,7 +16,7 @@ const ENABLED = process.env.REAL_HISTORY !== '0'
 const PAGE = 1000 // klines per request (API maximum)
 const STALE_MS = 2 * 60 * 60 * 1000 // newest candle older than this → pair is not trading any more
 const REQ_TIMEOUT = 8000
-const TOTAL_TIMEOUT = 60000
+const TOTAL_TIMEOUT = 90000
 const PARALLEL = 6
 
 let reached = false // did ANY request get an HTTP answer during this load?

@@ -3,7 +3,7 @@
 An **online, real-time perp-trading game** you play with friends. **13 tradable
 markets** (BTC, ETH, SOL, BNB, XRP, DOGE, ADA, AVAX, LINK, TRX, TON, PEPE and the
 game's own **RCLD** token) — each
-with its own live price, order book, bot crowd and **~3 months of candle history**
+with its own live price, order book, bot crowd and **a full year of candle history**
 — and two roles:
 
 - **👤 Traders** register/login, land on an **OKX-style Home dashboard** (equity,
@@ -342,8 +342,23 @@ supply**. Edit them there.
 
 A fresh market needs months of candles before anyone has traded. At boot the server
 downloads each coin's **real recent history** from Binance's public market-data API
-(`server/realHistory.js`: 10 days of 1-minute candles plus ~3 months of hourly
+(`server/realHistory.js`: 10 days of 1-minute candles plus a full year of hourly
 candles; no API key, nothing about players is sent) and uses it for the charts.
+
+**A brand-new market also opens at the coin's real price.** On a fresh database
+every downloaded coin starts where the real exchange is trading at that moment;
+from then on its price moves only with the game's own order flow, so it drifts
+away from the real market as players trade. The `price` values in
+`server/constants.js` are just the fallback for coins that could not be downloaded.
+
+A database that already has markets keeps their prices (so open positions don't
+jump). To bring an existing game back to real prices without wiping it, start the
+server once with `RESEED_MARKETS=1`: every market more than 2% off is rebased to
+the real price, with positions, orders and spot holdings rescaled so they keep
+their value. Remove the variable afterwards.
+
+One-minute bars older than 10 days are folded into the hourly history instead of
+being dropped, so what players traded stays on the 1h / 4h / 1d charts.
 
 - Only the **shape** is taken: prices are rescaled so the last close equals the
   game's own price for that market. Positions, balances and the game's price
@@ -355,7 +370,7 @@ candles; no API key, nothing about players is sent) and uses it for the charts.
   market on generated history; the boot log says which coins got which.
 - Saved markets are rebuilt once real data is available: they keep their price and
   stats and only their candle history is replaced.
-- Boot waits for the download (about 10 s, capped at 60 s). Set `REAL_HISTORY=0`
+- Boot waits for the download (about 20–30 s, capped at 90 s). Set `REAL_HISTORY=0`
   to skip it, or `REAL_HISTORY_API` to point at another Binance-compatible
   `/api/v3/klines` endpoint.
 

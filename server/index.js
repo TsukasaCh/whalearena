@@ -7,7 +7,7 @@ import { existsSync } from 'fs'
 import { MarketHub } from './engine.js'
 import { TICK_MS, DEFAULT_SYMBOL } from './constants.js'
 import { initStorage, storage } from './storage.js'
-import { loadRealHistory } from './realHistory.js'
+import { loadRealHistory, getReal } from './realHistory.js'
 import { SYMBOLS } from './constants.js'
 import { register, login, hostLogin, verify, getAccount, activeAccounts, saveAccount, topTraders, HOST_CODE, HOST_CODE_FROM_ENV } from './auth.js'
 
@@ -75,6 +75,28 @@ const saveMarket = (venueKey) => {
 // bring back every account that had open positions / resting limits when the
 // server last stopped, so they keep filling / hitting SL-TP with nobody online
 for (const a of await activeAccounts()) hub.addUser(accountId(a.name), a.name, a)
+
+// Optional one-off: RESEED_MARKETS=1 moves every saved market back to the coin's
+// current REAL price without wiping the database. It is a rebase, so positions,
+// orders and spot holdings are rescaled and keep their value. (A fresh database
+// needs none of this — new markets already open at the real price.)
+if (process.env.RESEED_MARKETS === '1') {
+  const moved = []
+  for (const sym of SYMBOLS) {
+    const real = getReal(sym)
+    const last = real && real.m1.length ? real.m1[real.m1.length - 1].c : 0
+    const m = hub.market(sym, 'perp')
+    if (!(last > 0) || !m || Math.abs(last / m.price - 1) < 0.02) continue
+    const from = m.price
+    if (hub.mm(sym, 'rebase', { target: last }) !== false) {
+      moved.push(`${sym} ${from} → ${m.price}`)
+      saveMarket(hub.vkey(sym, 'perp'))
+      saveMarket(hub.vkey(sym, 'spot'))
+    }
+  }
+  console.log(moved.length ? `RESEED_MARKETS: ${moved.join(', ')}` : 'RESEED_MARKETS: nothing to move')
+  console.log('   Unset RESEED_MARKETS now, or the markets are re-levelled on every restart.')
+}
 
 const send = (ws, obj) => { if (ws.readyState === 1) ws.send(JSON.stringify(obj)) }
 const broadcast = (obj, filter) => {

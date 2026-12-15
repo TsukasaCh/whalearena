@@ -55,7 +55,7 @@ export function buildSeries(deep, base, baseCurrent, bucket, basePeriod) {
   for (const b of base) fold(b)
   if (baseCurrent) fold(baseCurrent)
   const arr = [...map.values()].sort((a, b) => a.time - b.time)
-  const cap = bucket < 60 ? 6000 : 4200 // keep the chart snappy
+  const cap = bucket < 60 ? 6000 : 9200 // keep the chart snappy (hourly: a full year + the live 10 days)
   return arr.length > cap ? arr.slice(-cap) : arr
 }
 
