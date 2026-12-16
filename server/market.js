@@ -21,6 +21,26 @@ const AMBIENT_FLOW = 0.28
 const MIN_FILL = 4
 const FILL_FRAC = 0.4
 const DRIFT_FLOW = 7
+
+// ── the bot crowd's mood ─────────────────────────────────────────────────────
+// Bots-only trading is not flat noise. Like a real tape it has
+//  · a volatility regime: quiet stretches and busy ones (slow, mean-reverting)
+//  · short trends: a few minutes of one-sided pressure, then a new roll
+//  · impulses: now and then one bot hits the market with size → a wick / big candle
+//  · aftershocks ("heat"): after a real move — a player's pump or dump, a
+//    liquidation cascade — the crowd piles in and trading stays wild for a while
+//    instead of going dead the moment the big order stops.
+// None of it has a direction of its own: it adds activity around the price the
+// order flow has set, it does not steer it.
+const AMBIENT_GAIN = 1.55 // base size of the crowd's flow (× AMBIENT_FLOW)
+const REGIME_TICKS = 2400 // time constant of the volatility regime (10 min)
+const REGIME_KICK = 0.0125 // per-tick shock to the log-regime (stationary sd ≈ 0.43)
+const TREND_BIAS = 0.035 // one-sided share of the flow at full trend
+const IMPULSE_EVERY = 1500 // average ticks between bot impulses when calm (~6 min)
+const HEAT_FLOOR = 0.0001 // per-tick move (share of price) that counts as a "real" shock
+const HEAT_TICKS = 2400 // heat fades with a 10-minute time constant
+const HEAT_REF = 0.012 // heat that doubles the crowd's activity (≈ a 1.2% forced move)
+const HEAT_MAX = 2 // activity tops out at (1 + HEAT_MAX)×
 const NUDGE_FLOW = 8
 
 // Market depth in COIN units of resting liquidity per 1 unit of price change,
@@ -226,7 +246,7 @@ export class Market {
     // volume: match the median real 1m bar to a typical generated one
     const vols = m1.map((b) => b.v).filter((v) => v > 0).sort((a, b) => a - b)
     const median = vols.length ? vols[vols.length >> 1] : 0
-    const vk = median > 0 ? (37 * (DEPTH_REF / target)) / median : 0
+    const vk = median > 0 ? (60 * (DEPTH_REF / target)) / median : 0
     const bar = (b, time, kk, vv) => ({
       time,
       open: this.r(b.o * kk), high: this.r(b.h * kk), low: this.r(b.l * kk), close: this.r(b.c * kk),
@@ -265,6 +285,7 @@ export class Market {
     this.momentum = 0
     this.queue = []
     this.chopTicks = 0
+    this.calmCrowd()
     this.drift = 0
     this.spike = false
     this.pendingFlow = 0
@@ -286,6 +307,7 @@ export class Market {
     this.liquidatedTotal = 0
     this.queue = []
     this.chopTicks = 0
+    this.calmCrowd()
     this.drift = 0
     this.spike = false
     this.pendingFlow = 0
@@ -396,6 +418,7 @@ export class Market {
     this.momentum = 0
     this.queue = []
     this.chopTicks = 0
+    this.calmCrowd()
     this.drift = 0
     this.spike = false
     this.pendingFlow = 0
@@ -537,7 +560,7 @@ export class Market {
   // synthetic volume for a bar of `range` (fraction of price) lasting `mins` minutes,
   // on the same scale as the live tick flow so history and live bars match
   synthVolume(range, mins, price) {
-    return Math.round((range * (20000 / Math.sqrt(mins)) + 10 + Math.random() * 14) * mins * (DEPTH_REF / price) * 100) / 100
+    return Math.round((range * (44000 / Math.sqrt(mins)) + 22 + Math.random() * 31) * mins * (DEPTH_REF / price) * 100) / 100
   }
 
   // `count` 1m bars from `t0` that start and finish at `price` (the walk with its
@@ -867,6 +890,21 @@ export class Market {
     }
   }
 
+  // forget the crowd's mood (new market, reset, rebase)
+  calmCrowd() {
+    this.lv = 0 // log of the volatility regime
+    this.heat = 0 // aftershock energy from recent forced moves
+    this.trend = 0
+    this.trendTicks = 0
+    this.impulse = 0 // coins of a bot's market order still working through the book
+    this.frac = 0 // sub-tick remainder of the last price step
+  }
+
+  // how busy the crowd is right now (1 = an ordinary quiet minute)
+  activity() {
+    return AMBIENT_GAIN * Math.exp(this.lv || 0) * (1 + Math.min(HEAT_MAX, (this.heat || 0) / HEAT_REF))
+  }
+
   // Advance one tick for THIS market; resolve its books + bots.
   step() {
     const prev = this.price
@@ -884,6 +922,7 @@ export class Market {
     this.pendingFlow = Math.round((this.pendingFlow - exec) * 1e6) / 1e6
     dPrice += exec / rho
     flowVol += Math.abs(exec)
+    let forced = Math.abs(exec / rho) // moved by real flow this tick (orders, liquidations, funding)
 
     if (queue.length) {
       const cur = prev + dPrice
@@ -895,18 +934,43 @@ export class Market {
       else stepD = dir * seg.step
       dPrice += stepD
       flowVol += Math.abs(stepD) * rho
+      forced += Math.abs(stepD)
     } else if (chopTicks > 0) {
       const f = (Math.random() * 2 - 1) * AMBIENT_FLOW * 2.2 * pf
       dPrice += f / rho; flowVol += Math.abs(f); chopTicks -= 1
     } else {
-      const f = ((Math.random() * 2 - 1) * AMBIENT_FLOW + (this.drift / 0.006) * DRIFT_FLOW) * pf
+      // the crowd: regime × aftershock sets how busy it is, a short trend leans it
+      this.lv = (this.lv || 0) * (1 - 1 / REGIME_TICKS) + gauss() * REGIME_KICK
+      if (!(this.trendTicks > 0)) {
+        this.trend = clamp(gauss() * 0.7, -1.6, 1.6)
+        this.trendTicks = 240 + Math.floor(Math.random() * 960) // 1–5 minutes
+      }
+      this.trendTicks -= 1
+      const act = this.activity()
+      // a bot hits the market with size: 0.05%–0.45% of price, mostly small
+      if (Math.random() < act / AMBIENT_GAIN / IMPULSE_EVERY) {
+        const pct = 0.0005 + 0.004 * Math.random() ** 3
+        const dir = Math.random() < clamp(0.5 + this.trend * 0.15, 0.2, 0.8) ? 1 : -1
+        this.impulse = (this.impulse || 0) + dir * pct * prev * rho
+      }
+      const hit = (this.impulse || 0) * FILL_FRAC
+      this.impulse = Math.abs(this.impulse - hit) * 1e6 < 1 ? 0 : this.impulse - hit
+      const f = ((Math.random() * 2 - 1 + this.trend * TREND_BIAS) * AMBIENT_FLOW * act + (this.drift / 0.006) * DRIFT_FLOW) * pf + hit
       dPrice += f / rho; flowVol += Math.abs(f)
     }
+    // aftershock: only moves forced by real flow heat the crowd up (its own
+    // chatter doesn't, so it can't feed on itself), and the heat fades away
+    // (stored heat is capped just above the ceiling, so cooling starts within a
+    // few minutes of the last shove however big it was)
+    this.heat = Math.min(HEAT_REF * HEAT_MAX * 1.5, (this.heat || 0) * (1 - 1 / HEAT_TICKS) + Math.max(0, forced / prev - HEAT_FLOOR))
     if (queue.length === 0) spike = false
 
     const band = this.band
-    dPrice += (this.anchor - prev) * band.pull
+    // carry what price rounding cut off into the next tick (at most half a tick),
+    // or a coin with a coarse tick (ADA, TRX…) would sit frozen in quiet stretches
+    dPrice += (this.anchor - prev) * band.pull + (this.frac || 0)
     let newPrice = clamp(this.r(prev + dPrice), this.anchor * band.price[0], this.anchor * band.price[1])
+    { const half = 0.5 / Math.pow(10, this.dp); this.frac = clamp(prev + dPrice - newPrice, -half, half) }
     this.anchor = clamp(this.anchor * (1 + (Math.random() - 0.5) * 0.0004) + (newPrice - this.anchor) * band.follow, this.seedPrice * band.anchor[0], this.seedPrice * band.anchor[1])
     this.momentum = this.momentum * 0.94 + (newPrice / prev - 1) * 0.06
 
